@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 * Images are built on native amd64 and arm64 runners, tested, and published by GitHub Actions: `latest`, the version, and the version with a timestamp from master; `develop` from develop. master is rebuilt weekly to pick up base-image security patches. The README lists the tags.
+* Dependency updates, including certifi 2026.11.20 and urllib3 2.8.1, and uv 0.13.17 for the build.
 
 ## [0.5.2] - 2026-11-19
 

@@ -6,7 +6,7 @@ FROM dhi.io/python:3.14-debian13-dev AS build
 
 # uv installs the packages, much faster than pip. Astral's own image, pinned
 # by digest as well so the tag can't be moved. It stays in this stage.
-COPY --from=ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.17@sha256:8378047194bd6f361220fb1a9af9cebb3f348ae967f2c7d5997d47fc3dd64fe9 /uv /usr/local/bin/uv
 
 # Compile bytecode at install time, as pip does: the runtime stage can't
 # write it. The cache is a build cache mount, so it isn't in the image, and
