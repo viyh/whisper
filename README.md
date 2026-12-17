@@ -52,14 +52,14 @@ See [Security Details](#security-details) for the full cryptographic design, and
 export SECRET_KEY=$(head /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9' | head -c 48)
 sed "s/CHANGE_ME_TO_A_RANDOM_STRING_OF_32_OR_MORE_CHARACTERS/$SECRET_KEY/" src/config.default.yaml > config.yaml
 
-# Build from source (optional, can also pull viyh/whisper:0.5.2).
+# Build from source (optional, can also pull viyh/whisper:0.5.3).
 # The base images need a free Docker account: docker login dhi.io
 # docker build -t viyh/whisper .
 
 # Run
 docker run -d --name whisper -p 8000:8000 \
     -v $(pwd)/config.yaml:/usr/src/app/config.yaml \
-    viyh/whisper:0.5.2
+    viyh/whisper:0.5.3
 ```
 
 Browse to http://localhost:8000
@@ -132,8 +132,8 @@ Use the GCS or S3 backend on Cloud Run or ECS; local and in-memory storage lose 
 Images are published to Docker Hub as `viyh/whisper`, for linux/amd64 and linux/arm64:
 
 - `latest`: the newest release.
-- `0.5.2` and other versions: that release. The newest one is rebuilt weekly from the same code to pick up base-image security patches.
-- `0.5.2.<timestamp>`: a single build that never changes. Pin this tag or the image digest to get the same image every time.
+- `0.5.3` and other versions: that release. The newest one is rebuilt weekly from the same code to pick up base-image security patches.
+- `0.5.3.<timestamp>`: a single build that never changes. Pin this tag or the image digest to get the same image every time.
 - `develop`: the develop branch, for testing, not for production.
 
 ## Storage Backends
@@ -326,11 +326,11 @@ The image builds on [Docker Hardened Images](https://dhi.io), which are free but
 
 ```bash
 # Standard build
-docker build -t whisper:0.5.2 .
+docker build -t whisper:0.5.3 .
 
 # Cross-platform build
 docker buildx build --platform=linux/amd64,linux/arm64 \
-    -t whisper:0.5.2 .
+    -t whisper:0.5.3 .
 ```
 
 ### Tech Stack
