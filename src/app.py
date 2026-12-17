@@ -27,7 +27,7 @@ from whisper import (
 from whisper.log_redaction import install_redaction
 from whisper.storage import StorageBusy, store
 
-__version__ = "0.5.2"
+__version__ = "0.5.3"
 
 app = Flask("whisper")
 

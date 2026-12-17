@@ -5,10 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.3] - 2026-12-16
 
 ### Changed
 * Images are built on native amd64 and arm64 runners, tested, and published by GitHub Actions: `latest`, the version, and the version with a timestamp from master; `develop` from develop. master is rebuilt weekly to pick up base-image security patches. The README lists the tags.
+* Dependency updates: boto3 and botocore 1.45.2 (S3 backend, now with python-dateutil 4.0), the Google Cloud Storage libraries (GCS backend), pyyaml 6.0.5, urllib3 2.8.1, and certifi 2026.11.20. None of them fixes a known vulnerability. uv 0.13.17 for the build.
 
 ## [0.5.2] - 2026-11-19
 
