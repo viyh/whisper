@@ -1,0 +1,136 @@
+# Builds the image on a native runner for each platform, tests it, and
+# publishes both platforms as one image: master as viyh/whisper:latest,
+# :<version>, and :<version>.<timestamp>, with the version from src/app.py;
+# develop as viyh/whisper:develop. Runs on each push to either branch, weekly
+# on master to pick up base-image patches, or by hand from the Actions tab.
+# Needs the repository secrets DOCKERHUB_USERNAME, DOCKERHUB_TOKEN (read-only,
+# for the dhi.io base images), and DOCKERHUB_PUSH_TOKEN (read and write, for
+# publishing).
+name: image
+
+on:
+  push:
+    branches: [master, develop]
+  # Mondays at 12:17 UTC
+  schedule:
+    - cron: '17 12 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: image-${{ github.ref_name }}
+
+env:
+  IMAGE: viyh/whisper
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop'
+    strategy:
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # The base images come from Docker Hardened Images, which need a login.
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: dhi.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          load: true
+          tags: whisper:test
+
+      - name: Test
+        run: |
+          key=$(openssl rand -hex 24)
+          sed "s/CHANGE_ME_TO_A_RANDOM_STRING_OF_32_OR_MORE_CHARACTERS/$key/" src/config.default.yaml > "$RUNNER_TEMP/config.yaml"
+          docker run -d --name whisper -p 8000:8000 -v "$RUNNER_TEMP/config.yaml:/usr/src/app/config.yaml:ro" whisper:test
+          for i in $(seq 60); do
+            curl -fsS http://localhost:8000/elb-status >/dev/null 2>&1 && break
+            sleep 1
+          done
+          docker logs whisper
+          curl -fsS http://localhost:8000/elb-status
+          curl -fsS http://localhost:8000/ | grep -q Whisper
+          docker rm -f -v whisper
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PUSH_TOKEN }}
+
+      # Pushes this platform's image with no tag; the merge job tags both.
+      - name: Push by digest
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+
+      - name: Save the digest
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.runner }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  merge:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digest-*
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PUSH_TOKEN }}
+
+      # Joins the platform images into one multi-platform image under the
+      # branch's tags.
+      - name: Tag
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          if [ "$GITHUB_REF_NAME" = master ]; then
+            version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$GITHUB_WORKSPACE/src/app.py")
+            test -n "$version"
+            tags="latest $version $version.$(date +%s)"
+          else
+            tags=develop
+          fi
+          docker buildx imagetools create $(printf -- "-t $IMAGE:%s " $tags) $(printf "$IMAGE@sha256:%s " *)
+          docker buildx imagetools inspect "$IMAGE:${tags%% *}"

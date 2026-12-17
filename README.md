@@ -127,6 +127,15 @@ Whisper needs HTTPS in front of it: the browser crypto APIs require a secure con
 
 Use the GCS or S3 backend on Cloud Run or ECS; local and in-memory storage lose secrets when the container restarts or is replaced. Keep one instance (or task), since rate limits are kept in memory per instance.
 
+### Image Tags
+
+Images are published to Docker Hub as `viyh/whisper`, for linux/amd64 and linux/arm64:
+
+- `latest`: the newest release.
+- `0.5.2` and other versions: that release. The newest one is rebuilt weekly from the same code to pick up base-image security patches.
+- `0.5.2.<timestamp>`: a single build that never changes. Pin this tag or the image digest to get the same image every time.
+- `develop`: the develop branch, for testing, not for production.
+
 ## Storage Backends
 
 ### Local Disk (default)
